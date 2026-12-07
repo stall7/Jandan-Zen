@@ -1,11 +1,13 @@
 // ==UserScript==
 // @name         煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
 // @grant        GM_registerMenuCommand
+// @grant        GM_getValue
+// @grant        GM_setValue
 // @run-at       document-end
 // @license      MIT
 // ==/UserScript==
@@ -65,6 +67,7 @@
            终极隐藏：原生 Header、导航、广告、面包屑、大标题、投稿按钮全部干掉
            ========================================= */
         #header, .nav-tabs, #nav_top, #nav,
+        #float-window, #main-warpper > .container > .row > aside,
         .bg-dark.text-white.text-center.py-4, .ad-title,
         .breadcrumb,  .page-title,
         .quick-form a.btn-secondary, a[href*="showQuickForm"],
@@ -534,11 +537,66 @@
             html body main { margin-top: 56px !important; }
             #jd-settings-modal { width: min(320px, calc(100vw - 32px)); box-sizing: border-box; }
         }
+        /* 悬浮按钮模式：收起时不占用正文宽度。 */
+        #jd-nav-toggle {
+            display: none; position: fixed; right: 16px; bottom: 24px; z-index: 9001;
+            width: 48px; height: 48px; padding: 0; border: 1px solid #e4e6e9;
+            border-radius: 50%; background: #fafafa; color: #333; font-size: 21px;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, .12); cursor: pointer;
+        }
+        #jd-nav-toggle:focus-visible, #jd-quick-nav a:focus-visible {
+            outline: 2px solid #e65100 !important; outline-offset: 3px;
+        }
+        html.jd-nav-compact #jd-nav-toggle { display: block; }
+        html.jd-nav-compact #jd-nav-toggle { bottom: 82px; }
+        #jd-top-button { display: none; }
+        html.jd-nav-compact #jd-top-button {
+            display: flex; position: fixed; right: 16px; bottom: 24px; z-index: 9001;
+            width: 48px; height: 48px; align-items: center; justify-content: center;
+            padding: 0; border-radius: 50%; color: #333; font-size: 13px;
+            font-weight: 600; cursor: pointer;
+        }
+        #jd-top-button:focus-visible { outline: 2px solid #e65100 !important; outline-offset: 3px; }
+        html.jd-nav-compact #jd-quick-nav .jd-glass-divider,
+        html.jd-nav-compact #jd-quick-nav .jd-nav-top { display: none; }
+        html.jd-nav-compact #jd-quick-nav {
+            display: none; position: fixed; top: auto; left: auto; right: 16px; bottom: 140px;
+            flex-direction: column; align-items: stretch; max-height: min(70vh, 500px);
+            overflow: auto; padding: 8px; border-radius: 16px;
+        }
+        html.jd-nav-compact #jd-quick-nav.jd-nav-open { display: flex; }
+        html.jd-nav-compact #jd-quick-nav .jd-glass-btn {
+            width: 100%; padding: 8px 16px;
+        }
+        @media (max-width: 720px) {
+            html.jd-nav-compact body main { margin-top: 0 !important; }
+            html.jd-nav-compact #jd-top-button { bottom: 18px; }
+            html.jd-nav-compact #jd-nav-toggle { bottom: 76px; }
+            html.jd-nav-compact #jd-quick-nav { bottom: 134px; max-height: calc(100vh - 158px); }
+        }
+        /* 参考 Glisse 的玻璃层次：模糊、色彩和边缘高光。 */
+        html[data-jd-glass="off"] { --jd-glass-alpha: .98; --jd-glass-blur: 0px; --jd-glass-sat: 100%; }
+        html[data-jd-glass="light"] { --jd-glass-alpha: .58; --jd-glass-blur: 8px; --jd-glass-sat: 125%; }
+        html[data-jd-glass="medium"] { --jd-glass-alpha: .38; --jd-glass-blur: 12px; --jd-glass-sat: 150%; }
+        html[data-jd-glass="strong"] { --jd-glass-alpha: .18; --jd-glass-blur: 6px; --jd-glass-sat: 175%; }
+        #jd-quick-nav, #jd-nav-toggle, #jd-top-button, #jd-settings-modal, #jd-page-nav .jd-page-btn, #jd-page-nav .jd-page-number {
+            background: rgba(250, 251, 252, var(--jd-glass-alpha, .68)) !important;
+            -webkit-backdrop-filter: blur(var(--jd-glass-blur, 20px)) saturate(var(--jd-glass-sat, 150%));
+            backdrop-filter: blur(var(--jd-glass-blur, 20px)) saturate(var(--jd-glass-sat, 150%));
+            border: 1px solid rgba(255, 255, 255, .5) !important;
+            box-shadow: 0 5px 20px rgba(34, 39, 46, .15), inset 0 1px 1px rgba(255, 255, 255, .85), inset 0 -1px 2px rgba(70, 80, 95, .18), inset 1px 0 2px rgba(255, 255, 255, .32) !important;
+        }
+        #jd-nav-toggle svg, #jd-top-button svg { width: 17px; height: 17px; display: block; margin: auto; }
+        @supports not (backdrop-filter: blur(1px)) {
+            #jd-quick-nav, #jd-nav-toggle, #jd-top-button, #jd-settings-modal, #jd-page-nav .jd-page-btn, #jd-page-nav .jd-page-number {
+                background: rgba(250, 251, 252, .97) !important;
+            }
+        }
     `;
     document.head.appendChild(style);
 
     // =========================================
-    // 3. 清理页面结构 & 释放布局宽度
+    // 3. 清理页面结构 & 移除广告
     // =========================================
     document.querySelectorAll('.ad-title').forEach(el => {
         const postItem = el.closest('.post-item.row');
@@ -546,19 +604,12 @@
     });
     const memberOverlay = document.evaluate('/html/body/div[1]/div/div[2]/i', document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
     if (memberOverlay) memberOverlay.remove();
-
     const mainEl = document.querySelector('main');
-    const asideEl = document.querySelector('aside');
-    if (mainEl && asideEl) {
-        asideEl.remove();
-        // 让内容充满，但被 CSS 里的 padding-right: 85px 限制右边界，防遮挡
-        mainEl.style.width = '100%';
-        mainEl.style.maxWidth = '100%';
-        mainEl.style.flex = 'none';
-    }
+    // 侧栏由样式隐藏，避免删除新版动态页面所管理的节点。
 
-    if(mainEl) {
+    if (mainEl) {
         mainEl.style.marginTop = '0px';
+        mainEl.style.paddingTop = '0px';
     }
 
     // =========================================
@@ -583,9 +634,52 @@
 
     const topBtn = document.createElement('a');
     topBtn.textContent = '顶部';
-    topBtn.className = 'jd-glass-btn';
+    topBtn.className = 'jd-glass-btn jd-nav-top';
     topBtn.addEventListener('click', e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     navContainer.appendChild(topBtn);
+
+    const navToggle = document.createElement('button');
+    navToggle.id = 'jd-nav-toggle';
+    navToggle.type = 'button';
+    const menuIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+    const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    navToggle.innerHTML = menuIcon;
+    navToggle.setAttribute('aria-label', '打开导航');
+    navToggle.setAttribute('aria-controls', 'jd-quick-nav');
+    navToggle.setAttribute('aria-expanded', 'false');
+    document.body.appendChild(navToggle);
+
+    const standaloneTopBtn = document.createElement('button');
+    standaloneTopBtn.id = 'jd-top-button';
+    standaloneTopBtn.type = 'button';
+    standaloneTopBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5M5 4h14"/></svg>';
+    standaloneTopBtn.setAttribute('aria-label', '返回顶部');
+    standaloneTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(standaloneTopBtn);
+
+    function setNavOpen(open) {
+        navContainer.classList.toggle('jd-nav-open', open);
+        navToggle.setAttribute('aria-expanded', String(open));
+        navToggle.setAttribute('aria-label', open ? '关闭导航' : '打开导航');
+        navToggle.innerHTML = open ? closeIcon : menuIcon;
+    }
+    function setNavMode(mode) {
+        const compact = mode === 'compact';
+        document.documentElement.classList.toggle('jd-nav-compact', compact);
+        setNavOpen(false);
+        GM_setValue('jd_nav_mode', compact ? 'compact' : 'sidebar');
+    }
+    navToggle.addEventListener('click', () => setNavOpen(!navContainer.classList.contains('jd-nav-open')));
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && navContainer.classList.contains('jd-nav-open')) {
+            setNavOpen(false);
+            navToggle.focus();
+        }
+    });
+    document.addEventListener('click', event => {
+        if (navContainer.classList.contains('jd-nav-open') && !navContainer.contains(event.target) && !navToggle.contains(event.target)) setNavOpen(false);
+    });
+    setNavMode(GM_getValue('jd_nav_mode', 'sidebar'));
 
     // =========================================
     // 5. 构建居中设置弹窗 Modal
@@ -609,6 +703,13 @@
 
     const closeBtn = document.getElementById('jd-modal-close');
     const contentArea = document.getElementById('jd-settings-content');
+    const glassLevels = ['off', 'light', 'medium', 'strong'];
+    function setGlassLevel(level) {
+        const selected = glassLevels.includes(level) ? level : 'medium';
+        document.documentElement.dataset.jdGlass = selected;
+        GM_setValue('jd_glass_level', selected);
+    }
+    setGlassLevel(GM_getValue('jd_glass_level', 'medium'));
 
     const closeModal = () => {
         overlay.classList.remove('show');
@@ -618,6 +719,8 @@
     overlay.addEventListener('click', closeModal);
 
     GM_registerMenuCommand('⚙ 设置 (图床/动图)', () => {
+        extractSettings();
+        renderSettingsUI();
         overlay.classList.add('show');
         modal.classList.add('show');
     });
@@ -628,11 +731,27 @@
     let origImgRadios = [];
     let origGifRadios = [];
     let settingsFound = false;
+    let gifAutoPlay = GM_getValue('jd_gif_autoplay', false);
+    const gifAttempts = new WeakMap();
+
+    function autoPlayGifs() {
+        if (!gifAutoPlay) return;
+        // 新版热榜和评论区分别使用不同的播放控件；等待页面完成水合。
+        if (!document.documentElement.hasAttribute('data-jd-ready') && document.querySelector('#__nuxt')) return;
+        document.querySelectorAll('.hot-gif-play, .img-container .gif-overlay').forEach(button => {
+            if (!button.isConnected) return;
+            const lastAttempt = gifAttempts.get(button) || 0;
+            if (Date.now() - lastAttempt < 5000) return;
+            if (button.querySelector('.bi-hourglass') || button.getAttribute('aria-label') === '加载中') return;
+            gifAttempts.set(button, Date.now());
+            button.click();
+        });
+    }
 
     function getRadioText(radio) {
         let text = '';
         let curr = radio.nextSibling;
-        while(curr) {
+        while (curr) {
             if (curr.nodeType === 3) text += curr.textContent;
             else if (curr.tagName === 'INPUT') break;
             curr = curr.nextSibling;
@@ -649,11 +768,24 @@
 
     function extractSettings() {
         if (settingsFound) return;
-        const quickForm = document.querySelector('.quick-form');
+        const quickForm = document.querySelector('.jandan-quick-settings, .quick-form');
         if (!quickForm) return;
 
         const allRadios = quickForm.querySelectorAll('input[type="radio"]');
         if (allRadios.length === 0) return;
+
+        const isNewSettings = quickForm.classList.contains('jandan-quick-settings');
+        if (isNewSettings) {
+            quickForm.querySelectorAll('.jandan-setting-row').forEach(row => {
+                const label = row.querySelector('.jandan-setting-label');
+                if (!label) return;
+                const radios = Array.from(row.querySelectorAll('input[type="radio"]'));
+                if (label.textContent.includes('图床')) origImgRadios = radios;
+                if (label.textContent.includes('动图')) origGifRadios = radios;
+            });
+            settingsFound = origImgRadios.length > 0 || origGifRadios.length > 0;
+            return;
+        }
 
         quickForm.querySelectorAll('label').forEach(label => {
             const text = label.textContent || '';
@@ -682,7 +814,16 @@
     }
 
     function renderSettingsUI() {
-        let html = '';
+        const compactNav = document.documentElement.classList.contains('jd-nav-compact');
+        let html = `<div class="jd-setting-group"><div class="jd-setting-label">导航展示方式</div>
+            <label class="jd-radio-item"><input type="radio" name="jd_nav_mode" value="sidebar" ${!compactNav ? 'checked' : ''}> 固定导航</label>
+            <label class="jd-radio-item"><input type="radio" name="jd_nav_mode" value="compact" ${compactNav ? 'checked' : ''}> 悬浮按钮（点击展开）</label></div>`;
+        const selectedGlass = document.documentElement.dataset.jdGlass;
+        html += `<div class="jd-setting-group"><div class="jd-setting-label">液态玻璃强度</div>`;
+        [['off', '关闭'], ['light', '轻'], ['medium', '中'], ['strong', '强']].forEach(([value, label]) => {
+            html += `<label class="jd-radio-item"><input type="radio" name="jd_glass_level" value="${value}" ${selectedGlass === value ? 'checked' : ''}> ${label}</label>`;
+        });
+        html += '</div>';
         if (origImgRadios.length > 0) {
             html += `<div class="jd-setting-group"><div class="jd-setting-label">🖼️ 图床线路选择</div>`;
             origImgRadios.forEach((r) => {
@@ -691,16 +832,17 @@
             });
             html += `</div>`;
         }
-        if (origGifRadios.length > 0) {
-            html += `<div class="jd-setting-group"><div class="jd-setting-label">▶️ 动图自动加载</div>`;
-            origGifRadios.forEach((r) => {
-                const isChecked = r.checked ? 'checked' : '';
-                html += `<label class="jd-radio-item"><input type="radio" name="jd_gif_load" value="${r.value}" ${isChecked}> ${getRadioText(r)}</label>`;
-            });
-            html += `</div>`;
-        }
+        html += `<div class="jd-setting-group"><div class="jd-setting-label">▶️ 动图自动加载</div>
+            <label class="jd-radio-item"><input type="radio" name="jd_gif_load" value="on" ${gifAutoPlay ? 'checked' : ''}> 开启</label>
+            <label class="jd-radio-item"><input type="radio" name="jd_gif_load" value="off" ${!gifAutoPlay ? 'checked' : ''}> 关闭</label></div>`;
 
         contentArea.innerHTML = html;
+        contentArea.querySelectorAll('input[name="jd_nav_mode"]').forEach(radio => {
+            radio.addEventListener('change', event => setNavMode(event.target.value));
+        });
+        contentArea.querySelectorAll('input[name="jd_glass_level"]').forEach(radio => {
+            radio.addEventListener('change', event => setGlassLevel(event.target.value));
+        });
 
         contentArea.querySelectorAll('input[name="jd_img_route"]').forEach(myRadio => {
             myRadio.addEventListener('change', (e) => {
@@ -710,17 +852,19 @@
         });
         contentArea.querySelectorAll('input[name="jd_gif_load"]').forEach(myRadio => {
             myRadio.addEventListener('change', (e) => {
-                const targetOrig = origGifRadios.find(orig => orig.value === e.target.value);
+                gifAutoPlay = e.target.value === 'on';
+                GM_setValue('jd_gif_autoplay', gifAutoPlay);
+                const targetOrig = origGifRadios.find(orig => orig.value === e.target.value || orig.value === String(gifAutoPlay));
                 if (targetOrig) targetOrig.click();
+                autoPlayGifs();
             });
         });
     }
 
     // =========================================
-    // 7. 全局底部分页 UI (恢复为稳定渲染防鬼畜版)
+    // 7. 全局强制渲染翻页 UI 及平滑 DOM 更新
     // =========================================
-    // 将文章详情页(isArticlePage)也加入排除翻页显示的名单
-    const isExcluded = isArticlePage || ['/new/member', '/top', '/new/forum', '/tucao'].some(p => path.startsWith(p));
+    const isExcluded = ['/new/member', '/top', '/new/forum', '/tucao'].some(p => path.startsWith(p));
 
     function updatePaginationUI() {
         if (isExcluded) return;
@@ -729,7 +873,8 @@
         let nextUrl = null;
         let displayPage = null;
 
-        if (path === '/' || path === '/index.php' || /^\/page\/\d+/.test(path)) {
+        // 【规则1：首页逻辑】
+        if (isHomePage) {
             let currentPage = 1;
             const match = path.match(/^\/page\/(\d+)/);
             if (match) currentPage = parseInt(match[1]);
@@ -738,7 +883,8 @@
             nextUrl = '/page/' + (currentPage + 1);
             displayPage = currentPage;
         }
-        else {
+        // 【规则2：其他各大版块 (采用 Hash #page=x 逻辑)】
+        else if (!isArticlePage) {
             let activePageEl = document.querySelector('.page-nav .active, .cp-pagenavi .current');
             if (activePageEl) {
                 let num = parseInt(activePageEl.textContent.trim());
@@ -761,6 +907,14 @@
                     if (hasNext) nextUrl = location.pathname + '#page=' + (num - 1);
                 }
             }
+        }
+        // 【规则3：文章详情页】
+        else {
+            document.querySelectorAll('.post-navigation a, .nav-single a, .post-neighbor-nav a, a[rel="prev"], a[rel="next"]').forEach(a => {
+                let txt = a.textContent.toUpperCase();
+                if (a.rel === 'next' || txt.includes('上一篇') || txt.includes('PREV')) prevUrl = a.href;
+                if (a.rel === 'prev' || txt.includes('下一篇') || txt.includes('NEXT')) nextUrl = a.href;
+            });
         }
 
         window.jdPrevUrl = prevUrl;
@@ -788,15 +942,15 @@
             });
         }
 
-        // 核心修复：只创建一次 DOM，后续仅修改属性
+        // 核心修复：只创建一次 DOM，后续仅修改属性，彻底解决重渲染导致的悬停鬼畜问题
         let pageNav = document.getElementById('jd-page-nav');
         if (!pageNav) {
             pageNav = document.createElement('div');
             pageNav.id = 'jd-page-nav';
             pageNav.innerHTML = `
-                <a class="jd-page-btn jd-page-prev disabled">PREV</a>
+                <a class="jd-page-btn jd-page-prev disabled">← PREV</a>
                 <span class="jd-page-number"></span>
-                <a class="jd-page-btn jd-page-next disabled">NEXT</a>
+                <a class="jd-page-btn jd-page-next disabled">NEXT →</a>
             `;
             document.body.appendChild(pageNav);
         }
@@ -805,6 +959,7 @@
         const nextBtn = pageNav.querySelector('.jd-page-next');
         const numSpan = pageNav.querySelector('.jd-page-number');
 
+        // 平滑更新状态
         if (prevUrl) {
             if (prevBtn.getAttribute('href') !== prevUrl) prevBtn.setAttribute('href', prevUrl);
             prevBtn.classList.remove('disabled');
@@ -831,11 +986,10 @@
 
     // 键盘监听防跳页处理：仅接管首页
     let isNavigating = false;
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
         if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
-        const isHomeRoute = path === '/' || path === '/index.php' || /^\/page\/\d+/.test(path);
-        if (!isHomeRoute) return;
+        if (!isHomePage) return;
 
         if (e.key === 'ArrowLeft' && window.jdPrevUrl && !isNavigating) {
             e.preventDefault();
@@ -856,6 +1010,7 @@
     setInterval(() => {
         extractSettings();
         updatePaginationUI();
+        autoPlayGifs();
     }, 300);
 
 })();
