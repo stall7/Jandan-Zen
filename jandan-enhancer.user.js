@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2.1
+// @version      1.2.2
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -1002,7 +1002,7 @@
             const link = document.createElement('a');
             link.href = url;
             link.target = '_blank';
-            link.rel = 'noopener noreferrer';
+            link.rel = 'noopener';
             link.textContent = '打开原图';
             notice.appendChild(link);
             const close = document.createElement('button');
