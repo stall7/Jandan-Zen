@@ -8,6 +8,8 @@
 // @grant        GM_registerMenuCommand
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_download
+// @connect      *
 // @run-at       document-end
 // @license      MIT
 // ==/UserScript==
@@ -680,25 +682,102 @@
             box-shadow: 0 3px 12px rgba(26,35,32,.04) !important;
         }
         html.jd-treehole-page main .comment.comment-row .comment-content { overflow-wrap: anywhere; }
+        .jd-home-page .post-item .post-comment-count { line-height: 1.45 !important; align-self: start; padding-top: 3px !important; }
+        .jd-home-page .post-item .post-title { line-height: 1.45 !important; }
+        .jd-article-page main .post-meta { margin-bottom: 8px !important; }
+        .jd-article-page main .post-content { margin-top: 0 !important; padding-top: 0 !important; }
+        .jd-article-page main .post-content > div > blockquote:first-child { margin-top: 8px !important; }
+        .comment-meta > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+        .comment-meta .create-time { line-height: 1.4; }
+        .comment-content > div:first-child:not(.img-container) > br:first-child,
+        .comment-content > div:first-child:not(.img-container) > br:first-child + br { display: none; }
+        .jd-side-page, .page-navi-btn { display: none !important; }
+        .comment-content .img-container > div:has(> a.img-link) { display: none !important; }
+        .comment-meta .right-meta { display: flex; align-items: center; justify-content: flex-end; margin-left: auto; gap: 8px; }
+        .jd-image-download { position: relative; display: inline-flex; align-items: center; }
+        .jd-image-download > button {
+            appearance: none; display: inline-flex; align-items: center; justify-content: center;
+            width: 36px; height: 36px; padding: 8px; border: 0; border-radius: 9px;
+            background: transparent; color: #aaa; cursor: pointer;
+        }
+        .jd-image-download > button:hover { color: var(--jandan-red-light); }
+        .jd-image-download > button:focus-visible { color: var(--jandan-red-light); outline: 2px solid currentColor; outline-offset: -2px; }
+        .jd-image-download svg { width: 18px; height: 18px; }
+        .jd-image-download-menu { position: absolute; right: 0; top: 100%; z-index: 50; min-width: 140px;
+            max-height: 50vh; overflow: auto; padding: 6px; border: 1px solid #e6e8e5;
+            border-radius: 10px; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+        .jd-image-download-menu[hidden] { display: none; }
+        .jd-image-download-menu button { display: block; width: 100%; padding: 9px 12px;
+            border: 0; background: transparent; text-align: left; white-space: nowrap; cursor: pointer; }
+        .jd-image-download-menu button:hover, .jd-image-download-menu button:focus-visible { background: #fff9e2; }
+        .comment-content .img-frame img { cursor: zoom-in; }
         html.jd-top-page .top-nav { display: none !important; }
         #jd-top-tabs {
             position: fixed; z-index: 9000; left: 50%; bottom: 30px; transform: translateX(-50%);
             display: flex; gap: 6px; max-width: calc(100vw - 112px); overflow-x: auto;
-            padding: 3px; scrollbar-width: thin;
+            padding: 12px 16px 18px; margin: 0; scrollbar-width: thin;
+            background: transparent !important; border: 0 !important; box-shadow: none !important;
         }
         #jd-top-tabs a {
             flex: 0 0 auto; padding: 10px 14px; border-radius: 20px; color: #333;
-            background: rgba(250,251,252,var(--jd-glass-alpha,.68));
-            backdrop-filter: blur(var(--jd-glass-blur,12px));
-            border: 1px solid rgba(255,255,255,.6); box-shadow: 0 5px 20px rgba(34,39,46,.15);
+            background: rgba(250,251,252,var(--jd-glass-alpha,.68)) !important;
+            -webkit-backdrop-filter: blur(var(--jd-glass-blur,20px)) saturate(var(--jd-glass-sat,150%));
+            backdrop-filter: blur(var(--jd-glass-blur,20px)) saturate(var(--jd-glass-sat,150%));
+            border: 1px solid rgba(255,255,255,.5) !important;
+            box-shadow: 0 5px 20px rgba(34,39,46,.15), inset 0 1px 1px rgba(255,255,255,.85), inset 0 -1px 2px rgba(70,80,95,.18) !important;
             text-decoration: none; white-space: nowrap; font-size: 13px; font-weight: 700;
         }
-        #jd-top-tabs a[aria-current="page"] { color: #bd4d00; background: rgba(255,246,236,.95); }
+        #jd-top-tabs a[aria-current="page"] { color: #765400; background: rgba(255,249,226,.9) !important; border-color: #e8c95a !important; }
         #jd-top-tabs a:focus-visible { outline: 2px solid #e65100; outline-offset: 2px; }
         @media (max-width: 720px) {
             html.jd-treehole-page main .comment.comment-row { padding: 15px !important; }
             #jd-top-tabs { bottom: 18px; max-width: calc(100vw - 104px); }
             #jd-top-tabs a { padding: 8px 10px; font-size: 12px; }
+        }
+        /* 所有悬浮控件共用尺寸、材质和底部基线。 */
+        #jd-page-nav { bottom: 24px; align-items: center; gap: 8px; }
+        #jd-top-tabs { bottom: 24px; padding: 0; overflow: visible; align-items: center; gap: 8px; }
+        #jd-page-nav .jd-page-btn, #jd-page-nav .jd-page-number, #jd-top-tabs a,
+        html.jd-nav-compact #jd-nav-toggle, html.jd-nav-compact #jd-top-button {
+            box-sizing: border-box; height: 44px; min-height: 44px;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 14px; color: #343536 !important;
+            font-family: inherit; font-size: 13px; line-height: 1; font-weight: 700;
+            background: rgba(250,251,252,var(--jd-glass-alpha,.68)) !important;
+            -webkit-backdrop-filter: blur(var(--jd-glass-blur,20px)) saturate(var(--jd-glass-sat,150%));
+            backdrop-filter: blur(var(--jd-glass-blur,20px)) saturate(var(--jd-glass-sat,150%));
+            border: 1px solid rgba(255,255,255,.65) !important;
+            box-shadow: 0 4px 16px rgba(34,39,46,.11), inset 0 1px 1px rgba(255,255,255,.85) !important;
+            transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+        }
+        #jd-page-nav .jd-page-number:not(.show) { display: none; }
+        #jd-page-nav .jd-page-btn, #jd-top-tabs a { padding: 0 16px; }
+        #jd-page-nav .jd-page-number { padding: 0 15px; }
+        html.jd-nav-compact #jd-nav-toggle, html.jd-nav-compact #jd-top-button { width: 48px; }
+        html.jd-nav-compact #jd-top-button { bottom: 24px; }
+        html.jd-nav-compact #jd-nav-toggle { bottom: 76px; }
+        html.jd-nav-compact #jd-quick-nav { bottom: 128px; }
+        #jd-top-tabs a[aria-current="page"], #jd-quick-nav .jd-glass-btn.active {
+            color: #765400 !important; background: rgba(255,249,226,.9) !important;
+            border-color: #e8c95a !important;
+        }
+        #jd-page-nav .jd-page-btn:hover:not(.disabled), #jd-top-tabs a:hover,
+        html.jd-nav-compact #jd-nav-toggle:hover, html.jd-nav-compact #jd-top-button:hover:not(:disabled) {
+            color: #765400 !important; background: rgba(255,249,226,.9) !important;
+            border-color: #e8c95a !important;
+        }
+        #jd-nav-toggle:focus-visible, #jd-top-button:focus-visible, #jd-top-tabs a:focus-visible,
+        #jd-page-nav a:focus-visible, #jd-quick-nav a:focus-visible {
+            outline: 2px solid #d8a91d !important; outline-offset: 2px;
+        }
+        @media (max-width: 720px) {
+            #jd-page-nav, #jd-top-tabs { bottom: 18px; }
+            #jd-page-nav { max-width: calc(100vw - 112px); gap: 6px; }
+            #jd-top-tabs { max-width: calc(100vw - 112px); overflow-x: auto; padding: 8px 8px 12px; bottom: 6px; }
+            #jd-page-nav .jd-page-btn, #jd-top-tabs a { padding: 0 11px; }
+            html.jd-nav-compact #jd-top-button { bottom: 18px; }
+            html.jd-nav-compact #jd-nav-toggle { bottom: 70px; }
+            html.jd-nav-compact #jd-quick-nav { bottom: 122px; max-height: calc(100vh - 146px); }
         }
     `;
     document.head.appendChild(style);
@@ -892,6 +971,73 @@
     let settingsFound = false;
     let gifAutoPlay = GM_getValue('jd_gif_autoplay', false);
     const gifAttempts = new WeakMap();
+    const expandedImages = new WeakSet();
+
+    function addImageActions() {
+        document.querySelectorAll('.comment.comment-row').forEach(comment => {
+            const originals = Array.from(comment.querySelectorAll('.comment-content .img-container a.img-link[href]'));
+            const meta = comment.querySelector('.comment-meta .right-meta');
+            if (!originals.length || !meta || meta.querySelector('.jd-image-download')) return;
+            const wrapper = document.createElement('span');
+            wrapper.className = 'jd-image-download';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M5 16v3h14v-3"/></svg>';
+            button.setAttribute('aria-label', originals.length === 1 ? '下载图片' : '选择要下载的图片');
+            button.title = originals.length === 1 ? '下载图片' : '选择要下载的图片';
+            const download = original => {
+                const url = original.href;
+                const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'jandan-image');
+                GM_download({ url, name, saveAs: false, onerror: () => window.open(url, '_blank', 'noopener') });
+            };
+            wrapper.appendChild(button);
+            if (originals.length === 1) {
+                button.addEventListener('click', () => download(originals[0]));
+            } else {
+                const menu = document.createElement('div');
+                menu.className = 'jd-image-download-menu';
+                menu.hidden = true;
+                button.setAttribute('aria-expanded', 'false');
+                originals.forEach((original, index) => {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.textContent = '下载图片 ' + (index + 1);
+                    item.addEventListener('click', () => { menu.hidden = true; button.setAttribute('aria-expanded', 'false'); download(original); });
+                    menu.appendChild(item);
+                });
+                button.addEventListener('click', () => { menu.hidden = !menu.hidden; button.setAttribute('aria-expanded', String(!menu.hidden)); });
+                wrapper.appendChild(menu);
+            }
+            meta.appendChild(wrapper);
+        });
+    }
+    document.addEventListener('click', event => {
+        document.querySelectorAll('.jd-image-download-menu:not([hidden])').forEach(menu => {
+            if (!menu.parentElement.contains(event.target)) {
+                menu.hidden = true;
+                menu.parentElement.querySelector('button').setAttribute('aria-expanded', 'false');
+            }
+            });
+    });
+    document.addEventListener('click', event => {
+        if (!event.isTrusted || event.button !== 0) return;
+        const img = event.target.closest('.comment-content .img-frame img');
+        const original = img && img.closest('.img-container')?.querySelector('a.img-link[href]');
+        if (!original) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.open(original.href, '_blank', 'noopener');
+    }, true);
+
+    function expandImages() {
+        // 等待网站完成水合后调用原生点击，保留图片原有的缩放和动图逻辑。
+        if (!document.documentElement.hasAttribute('data-jd-ready') && document.querySelector('#__nuxt')) return;
+        document.querySelectorAll('.comment-content .img-frame img.img-min').forEach(img => {
+            if (expandedImages.has(img) || !img.complete || !img.naturalWidth) return;
+            expandedImages.add(img);
+            img.click();
+        });
+    }
 
     function autoPlayGifs() {
         if (!gifAutoPlay) return;
@@ -1062,6 +1208,10 @@
         }
         // 【规则3：文章详情页】
         else {
+            document.querySelectorAll('.post-neighbor-nav a[href]').forEach(a => {
+                if (a.querySelector('.bi-arrow-return-left') || !a.closest('.float-end')) prevUrl = a.href;
+                if (a.querySelector('.bi-arrow-return-right') || a.closest('.float-end')) nextUrl = a.href;
+            });
             document.querySelectorAll('.post-navigation a, .nav-single a, .post-neighbor-nav a, a[rel="prev"], a[rel="next"]').forEach(a => {
                 let txt = a.textContent.toUpperCase();
                 if (a.rel === 'next' || txt.includes('上一篇') || txt.includes('PREV')) prevUrl = a.href;
@@ -1071,28 +1221,6 @@
 
         window.jdPrevUrl = prevUrl;
         window.jdNextUrl = nextUrl;
-
-        // 首页侧边箭头与底部分页共用链接，补齐原站第二页缺失的上一页。
-        if (isHomePage) {
-            [['prev', prevUrl, '‹', '上一页'], ['next', nextUrl, '›', '下一页']].forEach(([direction, url, label, title]) => {
-                const id = 'jd-side-' + direction;
-                let arrow = document.getElementById(id);
-                if (!url) {
-                    if (arrow) arrow.remove();
-                    return;
-                }
-                if (!arrow) {
-                    arrow = document.createElement('a');
-                    arrow.id = id;
-                    arrow.className = 'jd-side-page';
-                    arrow.textContent = label;
-                    arrow.setAttribute('aria-label', title);
-                    arrow.title = title;
-                    document.body.appendChild(arrow);
-                }
-                if (arrow.getAttribute('href') !== url) arrow.setAttribute('href', url);
-            });
-        }
 
         // 核心修复：只创建一次 DOM，后续仅修改属性，彻底解决重渲染导致的悬停鬼畜问题
         let pageNav = document.getElementById('jd-page-nav');
@@ -1161,7 +1289,7 @@
     // 核心轮询扫描器
     function compactEmptyCommentBodies() {
         document.querySelectorAll('.comment-content > div:first-child:not(.img-container)').forEach(body => {
-            const empty = !body.textContent.replace(/[ ​-‍﻿s]/g, '') &&
+            const empty = !body.textContent.replace(/[\s\u00a0\u200b-\u200d\ufeff]/g, '') &&
                 Array.from(body.children).every(child => child.tagName === 'BR');
             body.classList.toggle('jd-empty-comment-body', empty);
         });
@@ -1173,6 +1301,8 @@
         extractSettings();
         updatePaginationUI();
         autoPlayGifs();
+        expandImages();
+        addImageActions();
         compactEmptyCommentBodies();
         updateTopTabs();
     }, 300);
