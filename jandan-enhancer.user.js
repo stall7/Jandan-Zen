@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2.3
+// @version      1.2.4
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -1026,23 +1026,25 @@
             }
         };
         if (!mobile) { fallback(); return; }
-        // 优先交给脚本管理器直接下载，并保留图床所需的来源页面。
-        if (typeof GM_download === 'function') {
-            try {
-                GM_download({ url, name, saveAs: false, headers: { Referer: location.href }, onerror: () => showMobileFallback(), ontimeout: () => showMobileFallback() });
-                return;
-            } catch (_) { /* 继续尝试系统分享。 */ }
-        }
-        if (typeof GM_xmlhttpRequest !== 'function' || !navigator.share || !navigator.canShare || typeof File !== 'function') { fallback(); return; }
+        // 先解析图床重定向，避免 Android 下载器直接访问入口地址。
+        if (typeof GM_xmlhttpRequest !== 'function') { fallback(); return; }
         try {
             GM_xmlhttpRequest({
-                method: 'GET', url, responseType: 'blob',
+                method: 'GET', url, responseType: 'blob', timeout: 30000,
                 onload: response => {
-                    if (response.status < 200 || response.status >= 300 || !(response.response instanceof Blob) || !response.response.size) { fallback(); return; }
-                    const file = new File([response.response], name, { type: response.response.type || 'application/octet-stream' });
-                    const data = { files: [file] };
-                    if (!navigator.canShare(data)) { fallback(); return; }
-                    showMobileFallback(file);
+                    if (response.status < 200 || response.status >= 300) { fallback(); return; }
+                    const resolved = response.finalUrl || response.responseURL;
+                    const shareFallback = () => {
+                        if (response.response instanceof Blob && response.response.size && typeof File === 'function' && navigator.share && navigator.canShare) {
+                            const file = new File([response.response], name, { type: response.response.type || 'application/octet-stream' });
+                            if (navigator.canShare({ files: [file] })) { showMobileFallback(file); return; }
+                        }
+                        fallback();
+                    };
+                    if (!resolved || resolved === url || typeof GM_download !== 'function') { shareFallback(); return; }
+                    try {
+                        GM_download({ url: resolved, name, saveAs: false, onerror: shareFallback, ontimeout: shareFallback });
+                    } catch (_) { shareFallback(); }
                 },
                 onerror: fallback, ontimeout: fallback
             });
