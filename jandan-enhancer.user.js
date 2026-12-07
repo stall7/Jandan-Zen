@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2.4
+// @version      1.2.5
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -1033,6 +1033,18 @@
                 method: 'GET', url, responseType: 'blob', timeout: 30000,
                 onload: response => {
                     if (response.status < 200 || response.status >= 300) { fallback(); return; }
+                    // Via 7.5 支持下载页面内的 Blob，优先保存已获取的原始数据。
+                    if (response.response instanceof Blob && response.response.size) {
+                        const objectUrl = URL.createObjectURL(response.response);
+                        const link = document.createElement('a');
+                        link.href = objectUrl;
+                        link.download = name;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        setTimeout(() => URL.revokeObjectURL(objectUrl), 120000);
+                        return;
+                    }
                     const resolved = response.finalUrl || response.responseURL;
                     const shareFallback = () => {
                         if (response.response instanceof Blob && response.response.size && typeof File === 'function' && navigator.share && navigator.canShare) {
