@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2
+// @version      1.2.1
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -978,7 +978,43 @@
         const path = new URL(url).pathname.split('/').pop() || 'jandan-image';
         let name;
         try { name = decodeURIComponent(path); } catch (_) { name = path; }
+        const mobile = /Android/i.test(navigator.userAgent);
+        const showMobileFallback = file => {
+            const existing = document.getElementById('jd-image-save-fallback');
+            if (existing) existing.remove();
+            const notice = document.createElement('div');
+            notice.id = 'jd-image-save-fallback';
+            notice.setAttribute('role', 'status');
+            Object.assign(notice.style, { position: 'fixed', zIndex: '10001', left: '50%', bottom: '90px', transform: 'translateX(-50%)', background: '#fff', color: '#333', padding: '14px 18px', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,.2)', maxWidth: '90vw', textAlign: 'center' });
+            notice.appendChild(document.createTextNode(file ? '图片已准备好，可通过系统菜单保存。 ' : '当前浏览器无法直接保存，请打开原图后长按图片保存。 '));
+            if (file) {
+                const share = document.createElement('button');
+                share.type = 'button';
+                share.textContent = '保存图片';
+                share.addEventListener('click', () => {
+                    navigator.share({ files: [file] }).then(() => notice.remove()).catch(error => {
+                        if (error.name !== 'AbortError') showMobileFallback();
+                    });
+                });
+                notice.appendChild(share);
+                notice.appendChild(document.createTextNode(' '));
+            }
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = '打开原图';
+            notice.appendChild(link);
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.textContent = '关闭';
+            close.style.marginLeft = '12px';
+            close.addEventListener('click', () => notice.remove());
+            notice.appendChild(close);
+            document.body.appendChild(notice);
+        };
         const fallback = () => {
+            if (mobile) { showMobileFallback(); return; }
             if (typeof GM_download !== 'function') {
                 window.open(url, '_blank', 'noopener');
                 return;
@@ -989,21 +1025,17 @@
                 window.open(url, '_blank', 'noopener');
             }
         };
-        // 桌面端沿用已验证的下载接口；Android 优先避免下载器直接请求跨站原图。
-        if (!/Android/i.test(navigator.userAgent) || typeof GM_xmlhttpRequest !== 'function') { fallback(); return; }
+        // Android 下载器可能无法处理 blob URL；优先通过系统分享保存图片。
+        if (!mobile || typeof GM_xmlhttpRequest !== 'function' || !navigator.share || !navigator.canShare || typeof File !== 'function') { fallback(); return; }
         try {
             GM_xmlhttpRequest({
                 method: 'GET', url, responseType: 'blob',
                 onload: response => {
                     if (response.status < 200 || response.status >= 300 || !(response.response instanceof Blob) || !response.response.size) { fallback(); return; }
-                    const objectUrl = URL.createObjectURL(response.response);
-                    const link = document.createElement('a');
-                    link.href = objectUrl;
-                    link.download = name;
-                    document.body.appendChild(link);
-                    link.click();
-                    link.remove();
-                    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+                    const file = new File([response.response], name, { type: response.response.type || 'application/octet-stream' });
+                    const data = { files: [file] };
+                    if (!navigator.canShare(data)) { fallback(); return; }
+                    showMobileFallback(file);
                 },
                 onerror: fallback, ontimeout: fallback
             });
