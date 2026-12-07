@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2.5
+// @version      1.2
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -9,7 +9,6 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_download
-// @grant        GM_xmlhttpRequest
 // @connect      *
 // @run-at       document-end
 // @license      MIT
@@ -696,6 +695,7 @@
         .comment-content .img-container > div:has(> a.img-link) { display: none !important; }
         .comment-meta .right-meta { display: flex; align-items: center; justify-content: flex-end; margin-left: auto; gap: 8px; }
         .jd-image-download { position: relative; display: inline-flex; align-items: center; }
+        @media (max-width: 720px) { .jd-image-download { display: none !important; } }
         .jd-image-download > button {
             appearance: none; display: inline-flex; align-items: center; justify-content: center;
             width: 36px; height: 36px; padding: 8px; border: 0; border-radius: 9px;
@@ -978,92 +978,14 @@
         const path = new URL(url).pathname.split('/').pop() || 'jandan-image';
         let name;
         try { name = decodeURIComponent(path); } catch (_) { name = path; }
-        const mobile = /Android/i.test(navigator.userAgent);
-        const showMobileFallback = file => {
-            const existing = document.getElementById('jd-image-save-fallback');
-            if (existing) existing.remove();
-            const notice = document.createElement('div');
-            notice.id = 'jd-image-save-fallback';
-            notice.setAttribute('role', 'status');
-            Object.assign(notice.style, { position: 'fixed', zIndex: '10001', left: '50%', bottom: '90px', transform: 'translateX(-50%)', background: '#fff', color: '#333', padding: '14px 18px', borderRadius: '12px', boxShadow: '0 4px 20px rgba(0,0,0,.2)', maxWidth: '90vw', textAlign: 'center' });
-            notice.appendChild(document.createTextNode(file ? '图片已准备好，可通过系统菜单保存。 ' : '当前浏览器无法直接保存，请打开原图后长按图片保存。 '));
-            if (file) {
-                const share = document.createElement('button');
-                share.type = 'button';
-                share.textContent = '保存图片';
-                share.addEventListener('click', () => {
-                    navigator.share({ files: [file] }).then(() => notice.remove()).catch(error => {
-                        if (error.name !== 'AbortError') showMobileFallback();
-                    });
-                });
-                notice.appendChild(share);
-                notice.appendChild(document.createTextNode(' '));
-            }
-            const link = document.createElement('a');
-            link.href = url;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.textContent = '打开原图';
-            notice.appendChild(link);
-            const close = document.createElement('button');
-            close.type = 'button';
-            close.textContent = '关闭';
-            close.style.marginLeft = '12px';
-            close.addEventListener('click', () => notice.remove());
-            notice.appendChild(close);
-            document.body.appendChild(notice);
-        };
-        const fallback = () => {
-            if (mobile) { showMobileFallback(); return; }
-            if (typeof GM_download !== 'function') {
-                window.open(url, '_blank', 'noopener');
-                return;
-            }
-            try {
-                GM_download({ url, name, saveAs: false, onerror: () => window.open(url, '_blank', 'noopener') });
-            } catch (_) {
-                window.open(url, '_blank', 'noopener');
-            }
-        };
-        if (!mobile) { fallback(); return; }
-        // 先解析图床重定向，避免 Android 下载器直接访问入口地址。
-        if (typeof GM_xmlhttpRequest !== 'function') { fallback(); return; }
+        const openOriginal = () => window.open(url, '_blank', 'noopener');
+        if (typeof GM_download !== 'function') { openOriginal(); return; }
         try {
-            GM_xmlhttpRequest({
-                method: 'GET', url, responseType: 'blob', timeout: 30000,
-                onload: response => {
-                    if (response.status < 200 || response.status >= 300) { fallback(); return; }
-                    // Via 7.5 支持下载页面内的 Blob，优先保存已获取的原始数据。
-                    if (response.response instanceof Blob && response.response.size) {
-                        const objectUrl = URL.createObjectURL(response.response);
-                        const link = document.createElement('a');
-                        link.href = objectUrl;
-                        link.download = name;
-                        document.body.appendChild(link);
-                        link.click();
-                        link.remove();
-                        setTimeout(() => URL.revokeObjectURL(objectUrl), 120000);
-                        return;
-                    }
-                    const resolved = response.finalUrl || response.responseURL;
-                    const shareFallback = () => {
-                        if (response.response instanceof Blob && response.response.size && typeof File === 'function' && navigator.share && navigator.canShare) {
-                            const file = new File([response.response], name, { type: response.response.type || 'application/octet-stream' });
-                            if (navigator.canShare({ files: [file] })) { showMobileFallback(file); return; }
-                        }
-                        fallback();
-                    };
-                    if (!resolved || resolved === url || typeof GM_download !== 'function') { shareFallback(); return; }
-                    try {
-                        GM_download({ url: resolved, name, saveAs: false, onerror: shareFallback, ontimeout: shareFallback });
-                    } catch (_) { shareFallback(); }
-                },
-                onerror: fallback, ontimeout: fallback
-            });
-        } catch (_) { fallback(); }
+            GM_download({ url, name, saveAs: false, onerror: openOriginal });
+        } catch (_) { openOriginal(); }
     }
-
     function addImageActions() {
+        if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return;
         document.querySelectorAll('.comment.comment-row').forEach(comment => {
             const originals = Array.from(comment.querySelectorAll('.comment-content .img-container a.img-link[href]'));
             const meta = comment.querySelector('.comment-meta .right-meta');
