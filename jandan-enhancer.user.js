@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2.2
+// @version      1.2.3
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -1025,8 +1025,15 @@
                 window.open(url, '_blank', 'noopener');
             }
         };
-        // Android 下载器可能无法处理 blob URL；优先通过系统分享保存图片。
-        if (!mobile || typeof GM_xmlhttpRequest !== 'function' || !navigator.share || !navigator.canShare || typeof File !== 'function') { fallback(); return; }
+        if (!mobile) { fallback(); return; }
+        // 优先交给脚本管理器直接下载，并保留图床所需的来源页面。
+        if (typeof GM_download === 'function') {
+            try {
+                GM_download({ url, name, saveAs: false, headers: { Referer: location.href }, onerror: () => showMobileFallback(), ontimeout: () => showMobileFallback() });
+                return;
+            } catch (_) { /* 继续尝试系统分享。 */ }
+        }
+        if (typeof GM_xmlhttpRequest !== 'function' || !navigator.share || !navigator.canShare || typeof File !== 'function') { fallback(); return; }
         try {
             GM_xmlhttpRequest({
                 method: 'GET', url, responseType: 'blob',
