@@ -1,7 +1,7 @@
 // ==UserScript==
-// @name         煎蛋网ZEN
+// @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.2
+// @version      1.1
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -12,7 +12,7 @@
 // @license      MIT
 // ==/UserScript==
 
-(function() {
+(function () {
     'use strict';
 
     // =========================================
@@ -28,6 +28,8 @@
         document.documentElement.classList.add('jd-home-page');
     }
     document.documentElement.classList.add(isArticlePage ? 'jd-article-page' : 'jd-section-page');
+    if (path === '/treehole' || path.startsWith('/treehole/')) document.documentElement.classList.add('jd-treehole-page');
+    if (path === '/top' || path.startsWith('/top/')) document.documentElement.classList.add('jd-top-page');
 
     // =========================================
     // 1. 定义跳转链接列表
@@ -43,6 +45,18 @@
         { name: '吐槽', url: 'https://jandan.net/tucao' },
         { name: '用户', url: 'https://jandan.net/new/member' }
     ];
+    function currentPageName() {
+        const currentPath = location.pathname;
+        if (currentPath === '/' || currentPath === '/index.php' || isHomePage) return '首页';
+        const match = navLinks.find(link => {
+            const base = new URL(link.url).pathname;
+            return base !== '/' && (currentPath === base || currentPath.startsWith(base + '/'));
+        });
+        if (match) return match.name;
+        if (currentPath.startsWith('/p/')) return '文章';
+        if (currentPath.startsWith('/t/')) return '帖子';
+        return '煎蛋';
+    }
 
     // =========================================
     // 2. 注入全局 CSS 样式
@@ -68,8 +82,10 @@
            ========================================= */
         #header, .nav-tabs, #nav_top, #nav,
         #float-window, #main-warpper > .container > .row > aside,
+        .jd-home-page .post-item:has(.adsbygoogle),
         .bg-dark.text-white.text-center.py-4, .ad-title,
-        .breadcrumb,  .page-title,
+        .breadcrumb, .page-title, main > h1.post-h1,
+        .jd-home-page main .header-h1,
         .quick-form a.btn-secondary, a[href*="showQuickForm"],
         .post-content a[href*="/go/redirect/"],
         .post-content a[href*="jandan.net/go/"] {
@@ -85,9 +101,7 @@
         main {
             margin-top: 0 !important;
             padding-top: 28px !important;
-            padding-bottom: 80px !important; /* 给底部悬浮翻页按钮留出充足的呼吸空间 */
-            padding-right: 85px !important; /* 核心优化：强制右侧留白，防止平板屏幕下被玻璃导航栏遮挡！ */
-            box-sizing: border-box !important;
+            padding-bottom: 80px !important;
         }
         .cp-pagenavi, .commentlist, #comments {
             margin-top: 0 !important;
@@ -209,6 +223,49 @@
             line-height: 1.75 !important;
         }
 
+        /* 首页新闻卡片：统一阅读节奏，内容按实际长度自然展开。 */
+        .jd-home-page body { background: #fff; }
+        .jd-home-page .post-list { display: flex; flex-direction: column; gap: 10px; }
+        .jd-home-page .post-list .date-row {
+            width: 100%; margin: 22px 0 2px !important; padding: 0 4px;
+            color: #777b7e; font-size: 15px; font-weight: 700;
+        }
+        .jd-home-page .post-list .date-row:first-child { margin-top: 0 !important; }
+        .jd-home-page .post-list .date-row > .col-12 { padding: 0; }
+        .jd-home-page .post-list .post-item {
+            box-sizing: border-box; margin: 0 !important; padding: 18px 20px !important;
+            height: 168px; overflow-y: auto; cursor: pointer;
+            background: #fff; border: 1px solid #e9eae8 !important;
+            border-radius: 14px; box-shadow: 0 3px 12px rgba(26, 35, 32, .035);
+            transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+        }
+        .jd-home-page .post-list .post-item:hover {
+            border-color: #d7dcd8 !important; box-shadow: 0 5px 18px rgba(26, 35, 32, .07);
+        }
+        .jd-home-page .post-item > .col-12 { column-gap: 16px; row-gap: 7px; }
+        .jd-home-page .post-item .post-title { font-size: 18px; }
+        .jd-home-page .post-item .post-title a:hover {
+            color: inherit !important; text-decoration: none !important;
+        }
+        .jd-home-page .post-item .post-excerpt { color: #727a80; line-height: 1.6; }
+        .jd-home-page .post-item .post-tucao {
+            display: block; overflow: visible; -webkit-line-clamp: unset;
+            color: #646d71; line-height: 1.6 !important;
+        }
+        .jd-home-page .post-item .post-comment-count {
+            color: #a4adb1; font-size: 16px !important; font-weight: 600;
+        }
+        .jd-home-page .post-item .post-thumb img {
+            aspect-ratio: 3 / 2; height: auto !important; max-height: none;
+            object-fit: cover; background: #f1f2f0;
+        }
+        @media (max-width: 720px) {
+            .jd-home-page .post-list .post-item { height: 230px; padding: 15px !important; }
+            .jd-home-page .post-item > .col-12 { column-gap: 10px; }
+            .jd-home-page .post-item .post-title { font-size: 16px; }
+            .jd-home-page .post-item .post-thumb img { max-height: none; }
+        }
+
         @media (max-width: 720px) {
             .jd-home-page main {
                 padding: 14px 16px 96px !important;
@@ -287,7 +344,7 @@
             box-shadow: none !important; outline: none !important;
         }
 
-        /* --- 悬浮翻页面板 (底部居中 - 已恢复) --- */
+        /* --- 悬浮翻页面板 (底部居中) --- */
         .jd-home-page .page-navi-btn { display: none !important; }
         .jd-side-page {
             position: fixed; top: 50%; transform: translateY(-50%);
@@ -313,7 +370,7 @@
             border-radius: 20px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08), inset 0 1px 2px rgba(255, 255, 255, 0.8) !important;
             padding: 10px 24px; color: #333 !important; font-size: 14px; font-weight: 800;
-            cursor: pointer; transition: all 0.2s ease; user-select: none;
+            cursor: pointer; transition: all 0.2s ease; user-select: none; white-space: nowrap;
             text-decoration: none !important; display: flex; align-items: center; justify-content: center;
         }
         .jd-page-btn:hover:not(.disabled) {
@@ -336,6 +393,11 @@
         }
         .jd-page-number.show {
             display: flex;
+        }
+        html.jd-custom-pagination main :is(.page-nav, .cp-pagenavi) { display: none !important; }
+        @media (max-width: 720px) {
+            #jd-page-nav { gap: 4px; width: max-content; max-width: calc(100vw - 16px); }
+            #jd-page-nav .jd-page-btn { padding: 8px; font-size: 12px; }
         }
 
         /* --- 右下角液态玻璃导航栏 --- */
@@ -366,9 +428,9 @@
             color: #e65100 !important;
         }
         .jd-glass-btn.active {
-            background: rgba(255, 255, 255, 0.4) !important; border: 1px solid rgba(255, 255, 255, 0.6) !important;
-            box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.9), 0 2px 4px rgba(0,0,0,0.05) !important;
-            font-weight: 800; color: #e65100 !important; text-shadow: 0 0 6px rgba(230, 81, 0, 0.25);
+            background: rgba(255, 249, 226, 0.85) !important; border: 1px solid #e8c95a !important;
+            box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.9), 0 2px 6px rgba(164, 125, 15, 0.12) !important;
+            font-weight: 800; color: #765400 !important; text-shadow: none;
         }
         .jd-glass-divider {
             width: 80%; height: 1px; background: rgba(255, 255, 255, 0.2);
@@ -518,6 +580,13 @@
             border-radius: 16px; background: #f7f8fa;
             padding: 6px 12px; text-decoration: none; color: #333;
         }
+        /* 设置项由脚本菜单提供，隐藏原容器时一并去掉其内边距。 */
+        main .quick-form:has(.jandan-quick-settings) { display: none !important; }
+        .comment-content > .jd-empty-comment-body { display: none !important; }
+        /* 保留段落分隔，收起正文末尾和连续换行中的多余空行。 */
+        .comment-content > div:first-child:not(.img-container) > br:last-child,
+        .comment-content > div:first-child:not(.img-container) > br:has(+ br:last-child),
+        .comment-content > div:first-child:not(.img-container) > br + br + br { display: none; }
         #jd-quick-nav { background: rgba(255, 255, 255, 0.97); }
         @media (min-width: 721px) and (max-width: 1180px) {
             html:not(.jd-home-page) main {
@@ -541,7 +610,7 @@
         #jd-nav-toggle {
             display: none; position: fixed; right: 16px; bottom: 24px; z-index: 9001;
             width: 48px; height: 48px; padding: 0; border: 1px solid #e4e6e9;
-            border-radius: 50%; background: #fafafa; color: #333; font-size: 21px;
+            border-radius: 50%; background: #fafafa; color: #333; font-size: 13px; font-weight: 600;
             box-shadow: 0 4px 18px rgba(0, 0, 0, .12); cursor: pointer;
         }
         #jd-nav-toggle:focus-visible, #jd-quick-nav a:focus-visible {
@@ -557,6 +626,9 @@
             font-weight: 600; cursor: pointer;
         }
         #jd-top-button:focus-visible { outline: 2px solid #e65100 !important; outline-offset: 3px; }
+        #jd-top-button:disabled, #jd-quick-nav .jd-nav-top[aria-disabled="true"] {
+            opacity: .35; cursor: not-allowed;
+        }
         html.jd-nav-compact #jd-quick-nav .jd-glass-divider,
         html.jd-nav-compact #jd-quick-nav .jd-nav-top { display: none; }
         html.jd-nav-compact #jd-quick-nav {
@@ -592,8 +664,70 @@
                 background: rgba(250, 251, 252, .97) !important;
             }
         }
+        /* 放在通用去线规则之后，确保卡片边框和悬停反馈生效。 */
+        html.jd-home-page .post-list .post-item {
+            border: 1px solid #e6e9e6 !important;
+            box-shadow: 0 3px 12px rgba(26,35,32,.04) !important;
+        }
+        html.jd-home-page .post-list .post-item:hover,
+        html.jd-home-page .post-list .post-item:focus-within {
+            background: #fff9e2 !important; border-color: #e8c95a !important;
+            box-shadow: 0 7px 22px rgba(164,125,15,.16) !important;
+        }
+        html.jd-treehole-page main .comment.comment-row {
+            box-sizing: border-box; margin: 0 0 10px !important; padding: 18px 20px !important;
+            background: #fff; border: 1px solid #e6e9e6 !important; border-radius: 14px;
+            box-shadow: 0 3px 12px rgba(26,35,32,.04) !important;
+        }
+        html.jd-treehole-page main .comment.comment-row .comment-content { overflow-wrap: anywhere; }
+        html.jd-top-page .top-nav { display: none !important; }
+        #jd-top-tabs {
+            position: fixed; z-index: 9000; left: 50%; bottom: 30px; transform: translateX(-50%);
+            display: flex; gap: 6px; max-width: calc(100vw - 112px); overflow-x: auto;
+            padding: 3px; scrollbar-width: thin;
+        }
+        #jd-top-tabs a {
+            flex: 0 0 auto; padding: 10px 14px; border-radius: 20px; color: #333;
+            background: rgba(250,251,252,var(--jd-glass-alpha,.68));
+            backdrop-filter: blur(var(--jd-glass-blur,12px));
+            border: 1px solid rgba(255,255,255,.6); box-shadow: 0 5px 20px rgba(34,39,46,.15);
+            text-decoration: none; white-space: nowrap; font-size: 13px; font-weight: 700;
+        }
+        #jd-top-tabs a[aria-current="page"] { color: #bd4d00; background: rgba(255,246,236,.95); }
+        #jd-top-tabs a:focus-visible { outline: 2px solid #e65100; outline-offset: 2px; }
+        @media (max-width: 720px) {
+            html.jd-treehole-page main .comment.comment-row { padding: 15px !important; }
+            #jd-top-tabs { bottom: 18px; max-width: calc(100vw - 104px); }
+            #jd-top-tabs a { padding: 8px 10px; font-size: 12px; }
+        }
     `;
     document.head.appendChild(style);
+
+    function updateTopTabs() {
+        if (!document.documentElement.classList.contains('jd-top-page')) return;
+        const original = document.querySelector('.top-nav');
+        if (!original) return;
+        const originalLinks = Array.from(original.querySelectorAll('a[href]'));
+        if (!originalLinks.length) return;
+        let tabs = document.getElementById('jd-top-tabs');
+        if (!tabs) {
+            tabs = document.createElement('nav');
+            tabs.id = 'jd-top-tabs';
+            tabs.setAttribute('aria-label', '热榜分类');
+            document.body.appendChild(tabs);
+        }
+        const signature = originalLinks.map(link => [link.textContent.trim(), link.href, link.getAttribute('aria-current')].join('|')).join(';');
+        if (tabs.dataset.signature === signature) return;
+        tabs.replaceChildren(...originalLinks.map(link => {
+            const copy = document.createElement('a');
+            copy.href = link.href;
+            copy.textContent = link.textContent.trim();
+            if (link.getAttribute('aria-current') === 'page' || link.closest('.current')) copy.setAttribute('aria-current', 'page');
+            return copy;
+        }));
+        tabs.dataset.signature = signature;
+        tabs.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
 
     // =========================================
     // 3. 清理页面结构 & 移除广告
@@ -615,6 +749,19 @@
     // =========================================
     // 4. 构建右下角导航栏
     // =========================================
+    if (isHomePage) {
+        document.addEventListener('click', event => {
+            if (event.defaultPrevented || event.button !== 0 || event.target.closest('a, button, input, textarea, select, label') || window.getSelection()?.toString()) return;
+            const card = event.target.closest('.post-list .post-item');
+            const link = card && card.querySelector('.post-title a[href]');
+            if (!link) return;
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+                window.open(link.href, '_blank', 'noopener');
+            } else {
+                link.click();
+            }
+        });
+    }
     const navContainer = document.createElement('div');
     navContainer.id = 'jd-quick-nav';
     document.body.appendChild(navContainer);
@@ -624,7 +771,7 @@
         a.href = link.url;
         a.textContent = link.name;
         a.className = 'jd-glass-btn';
-        if (new URL(link.url, location.origin).pathname === path) a.classList.add('active');
+        if (link.name === currentPageName()) a.classList.add('active');
         navContainer.appendChild(a);
     });
 
@@ -635,15 +782,16 @@
     const topBtn = document.createElement('a');
     topBtn.textContent = '顶部';
     topBtn.className = 'jd-glass-btn jd-nav-top';
-    topBtn.addEventListener('click', e => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    topBtn.addEventListener('click', e => {
+        e.preventDefault();
+        if (topBtn.getAttribute('aria-disabled') !== 'true') window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
     navContainer.appendChild(topBtn);
 
     const navToggle = document.createElement('button');
     navToggle.id = 'jd-nav-toggle';
     navToggle.type = 'button';
-    const menuIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
-    const closeIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    navToggle.innerHTML = menuIcon;
+    navToggle.textContent = currentPageName();
     navToggle.setAttribute('aria-label', '打开导航');
     navToggle.setAttribute('aria-controls', 'jd-quick-nav');
     navToggle.setAttribute('aria-expanded', 'false');
@@ -656,12 +804,20 @@
     standaloneTopBtn.setAttribute('aria-label', '返回顶部');
     standaloneTopBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     document.body.appendChild(standaloneTopBtn);
+    function updateTopButton() {
+        const atTop = window.scrollY <= 0;
+        standaloneTopBtn.disabled = atTop;
+        topBtn.setAttribute('aria-disabled', String(atTop));
+        topBtn.tabIndex = atTop ? -1 : 0;
+    }
+    window.addEventListener('scroll', updateTopButton, { passive: true });
+    updateTopButton();
 
     function setNavOpen(open) {
         navContainer.classList.toggle('jd-nav-open', open);
         navToggle.setAttribute('aria-expanded', String(open));
-        navToggle.setAttribute('aria-label', open ? '关闭导航' : '打开导航');
-        navToggle.innerHTML = open ? closeIcon : menuIcon;
+        navToggle.setAttribute('aria-label', currentPageName() + (open ? '，关闭导航' : '，打开导航'));
+        navToggle.textContent = currentPageName();
     }
     function setNavMode(mode) {
         const compact = mode === 'compact';
@@ -669,7 +825,10 @@
         setNavOpen(false);
         GM_setValue('jd_nav_mode', compact ? 'compact' : 'sidebar');
     }
-    navToggle.addEventListener('click', () => setNavOpen(!navContainer.classList.contains('jd-nav-open')));
+    navToggle.addEventListener('click', event => {
+        event.stopPropagation();
+        setNavOpen(!navContainer.classList.contains('jd-nav-open'));
+    });
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && navContainer.classList.contains('jd-nav-open')) {
             setNavOpen(false);
@@ -868,6 +1027,7 @@
 
     function updatePaginationUI() {
         if (isExcluded) return;
+        document.documentElement.classList.add('jd-custom-pagination');
 
         let prevUrl = null;
         let nextUrl = null;
@@ -883,7 +1043,7 @@
             nextUrl = '/page/' + (currentPage + 1);
             displayPage = currentPage;
         }
-        // 【规则2：其他各大版块 (采用 Hash #page=x 逻辑)】
+        // 使用原站的真实分页链接。
         else if (!isArticlePage) {
             let activePageEl = document.querySelector('.page-nav .active, .cp-pagenavi .current');
             if (activePageEl) {
@@ -891,20 +1051,12 @@
                 if (!isNaN(num)) {
                     displayPage = num;
 
-                    if (location.hash !== '#page=' + num) {
-                        history.replaceState(null, null, location.pathname + '#page=' + num);
-                    }
-
-                    let hasPrev = false;
-                    let hasNext = false;
-                    document.querySelectorAll('.page-nav li, .page-nav a, .page-nav button, .cp-pagenavi a, .cp-pagenavi span').forEach(el => {
-                        let txt = el.textContent.toUpperCase();
-                        if (txt.includes('PREV') || txt.includes('上一页')) hasPrev = true;
-                        if (txt.includes('NEXT') || txt.includes('下一页')) hasNext = true;
+                    const nav = activePageEl.closest('.page-nav, .cp-pagenavi');
+                    nav.querySelectorAll('a[href]').forEach(a => {
+                        const label = a.textContent.trim().toUpperCase();
+                        if (/^(PREV|上一页|上一頁|«|‹)$/.test(label)) prevUrl = a.href;
+                        if (/^(NEXT|下一页|下一頁|»|›)$/.test(label)) nextUrl = a.href;
                     });
-
-                    if (hasPrev) prevUrl = location.pathname + '#page=' + (num + 1);
-                    if (hasNext) nextUrl = location.pathname + '#page=' + (num - 1);
                 }
             }
         }
@@ -948,9 +1100,9 @@
             pageNav = document.createElement('div');
             pageNav.id = 'jd-page-nav';
             pageNav.innerHTML = `
-                <a class="jd-page-btn jd-page-prev disabled">← PREV</a>
+                <a class="jd-page-btn jd-page-prev disabled">PREV</a>
                 <span class="jd-page-number"></span>
-                <a class="jd-page-btn jd-page-next disabled">NEXT →</a>
+                <a class="jd-page-btn jd-page-next disabled">NEXT</a>
             `;
             document.body.appendChild(pageNav);
         }
@@ -1007,10 +1159,22 @@
     }, true);
 
     // 核心轮询扫描器
+    function compactEmptyCommentBodies() {
+        document.querySelectorAll('.comment-content > div:first-child:not(.img-container)').forEach(body => {
+            const empty = !body.textContent.replace(/[ ​-‍﻿s]/g, '') &&
+                Array.from(body.children).every(child => child.tagName === 'BR');
+            body.classList.toggle('jd-empty-comment-body', empty);
+        });
+    }
+    updatePaginationUI();
+    compactEmptyCommentBodies();
+    updateTopTabs();
     setInterval(() => {
         extractSettings();
         updatePaginationUI();
         autoPlayGifs();
+        compactEmptyCommentBodies();
+        updateTopTabs();
     }, 300);
 
 })();
