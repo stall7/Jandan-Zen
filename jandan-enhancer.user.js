@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Jasond - 煎蛋网ZEN
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  去广告、简化网站元素
 // @author       jasond
 // @match        https://jandan.net/*
@@ -9,6 +9,7 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_download
+// @grant        GM_xmlhttpRequest
 // @connect      *
 // @run-at       document-end
 // @license      MIT
@@ -973,6 +974,42 @@
     const gifAttempts = new WeakMap();
     const expandedImages = new WeakSet();
 
+    function downloadImage(url) {
+        const path = new URL(url).pathname.split('/').pop() || 'jandan-image';
+        let name;
+        try { name = decodeURIComponent(path); } catch (_) { name = path; }
+        const fallback = () => {
+            if (typeof GM_download !== 'function') {
+                window.open(url, '_blank', 'noopener');
+                return;
+            }
+            try {
+                GM_download({ url, name, saveAs: false, onerror: () => window.open(url, '_blank', 'noopener') });
+            } catch (_) {
+                window.open(url, '_blank', 'noopener');
+            }
+        };
+        // 桌面端沿用已验证的下载接口；Android 优先避免下载器直接请求跨站原图。
+        if (!/Android/i.test(navigator.userAgent) || typeof GM_xmlhttpRequest !== 'function') { fallback(); return; }
+        try {
+            GM_xmlhttpRequest({
+                method: 'GET', url, responseType: 'blob',
+                onload: response => {
+                    if (response.status < 200 || response.status >= 300 || !(response.response instanceof Blob) || !response.response.size) { fallback(); return; }
+                    const objectUrl = URL.createObjectURL(response.response);
+                    const link = document.createElement('a');
+                    link.href = objectUrl;
+                    link.download = name;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+                },
+                onerror: fallback, ontimeout: fallback
+            });
+        } catch (_) { fallback(); }
+    }
+
     function addImageActions() {
         document.querySelectorAll('.comment.comment-row').forEach(comment => {
             const originals = Array.from(comment.querySelectorAll('.comment-content .img-container a.img-link[href]'));
@@ -985,11 +1022,7 @@
             button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m-4-4 4 4 4-4M5 16v3h14v-3"/></svg>';
             button.setAttribute('aria-label', originals.length === 1 ? '下载图片' : '选择要下载的图片');
             button.title = originals.length === 1 ? '下载图片' : '选择要下载的图片';
-            const download = original => {
-                const url = original.href;
-                const name = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'jandan-image');
-                GM_download({ url, name, saveAs: false, onerror: () => window.open(url, '_blank', 'noopener') });
-            };
+            const download = original => downloadImage(original.href);
             wrapper.appendChild(button);
             if (originals.length === 1) {
                 button.addEventListener('click', () => download(originals[0]));
